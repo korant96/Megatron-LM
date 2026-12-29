@@ -2,7 +2,7 @@
 
 import functools
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 
 from megatron.core.datasets.utils import Split, normalize
@@ -50,6 +50,9 @@ class BlendedMegatronDatasetConfig:
 
     mmap_bin_files: bool = True
     """Whether to mmap the .bin files or use file pointers."""
+
+    mmap_bin_random: bool = field(default=False, kw_only=True)
+    """Request ``MADV_RANDOM`` for memory-mapped GPT ``.bin`` files."""
 
     tokenizer: Optional[MegatronTokenizerBase] = None
     """The MegatronTokenizerBase instance. Required for datasets that do online tokenization."""

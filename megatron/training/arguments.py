@@ -3302,6 +3302,12 @@ def _add_data_args(parser):
     group.add_argument('--no-mmap-bin-files', action='store_false',
                        help='Disable mmap-ing of .bin files.',
                        dest='mmap_bin_files')
+    group.add_argument(
+        "--mmap-bin-random",
+        action="store_true",
+        help="Request MADV_RANDOM for memory-mapped GPT .bin files. "
+        "Ignored with --no-mmap-bin-files.",
+    )
     group.add_argument('--mock-data', action='store_true',
                        help='Skip data loading and validation and opt for artificial '
                        'generation of mock data when an implementation is available.')

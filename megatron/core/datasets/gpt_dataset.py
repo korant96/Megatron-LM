@@ -245,6 +245,7 @@ class GPTDataset(MegatronDataset):
             dataset_path,
             multimodal=False,
             mmap=config.mmap_bin_files,
+            mmap_bin_random=config.mmap_bin_random,
             fast_cache_load=config.fast_cache_load,
             sequences_per_dataset=sequences_per_dataset,
             dtype_code=config.token_dtype_code,

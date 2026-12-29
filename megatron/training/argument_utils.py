@@ -1017,6 +1017,7 @@ _DATASET_FIELD_SOURCES = {
     "num_dataset_builder_threads": "num_dataset_builder_threads",
     "path_to_cache": "data_cache_path",
     "mmap_bin_files": "mmap_bin_files",
+    "mmap_bin_random": "mmap_bin_random",
     "reset_position_ids": "reset_position_ids",
     "reset_attention_mask": "reset_attention_mask",
     "eod_mask_loss": "eod_mask_loss",

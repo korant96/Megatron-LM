@@ -110,6 +110,14 @@ torchrun --nproc_per_node=8 --nnodes=512 ... pretrain_gpt.py \
 | `--no-pin-memory` | pinned | **Keep pinned** | Disables `pin_memory` on the DataLoader. Pinned host memory makes the host-to-device copies asynchronous; turn it off only when pinned memory is scarce. |
 | `--no-persistent-workers` | persistent with workers | **Keep persistent** | Tears the DataLoader workers down after each pass instead of keeping them alive (`persistent_workers=False`). With `--num-workers 0` there are no workers to keep, whatever the flag says. |
 | `--no-mmap-bin-files` | mmap on | **Test both** | Memory-mapping `.bin` files leverages the OS page cache, but the optimal setting is filesystem-dependent. Some large-scale production configurations disable mmap. Test with and without to determine what works best for your storage. |
+| `--mmap-bin-random` | off | Test with shuffled GPT samples | Request `MADV_RANDOM` on each mapped `.bin` file. Ignored with `--no-mmap-bin-files`. |
+
+On Linux, `--mmap-bin-random` suppresses mmap readahead for token files. This can reduce
+storage traffic when samples are scattered and the readahead window is large, but it can
+increase page faults for samples that span several pages. Compare data wait time and
+storage traffic with and without the flag. Sample order, `.idx` mappings and `.npy` caches
+are unchanged. If the platform lacks support or rejects the hint, loading continues with
+a warning.
 
 ### Object storage (S3 / Multi-Storage Client)
 

@@ -185,6 +185,12 @@ def test_data_section_accepts_everything_validate_args_accepts(warnings_log, ext
     assert data.dataset_type is not None
 
 
+def test_mmap_bin_random_reaches_gpt_dataset_config():
+    """Forward the token file advice from the training CLI to the GPT dataset."""
+    args = _validated(["--data-path", "a", "--mmap-bin-random"])
+    assert gpt_data_config_from_args(args).dataset.mmap_bin_random is True
+
+
 def test_loader_flags_feed_the_section():
     """The two loader flags of the data section: store_false on pin_memory / persistent_workers,
     read by dataloader_config_from_args like every other dest; the defaults are today's built-in

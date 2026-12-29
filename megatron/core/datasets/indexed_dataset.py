@@ -7,6 +7,7 @@
 
 import gc
 import logging
+import mmap
 import os
 import shutil
 import struct
@@ -392,16 +393,34 @@ class _BinReader(ABC):
         pass
 
 
+@lru_cache(maxsize=1)
+def _warn_madv_random(error: str) -> None:
+    """Avoid repeating the same warning for every dataset shard."""
+    log_single_rank(
+        logger,
+        logging.WARNING,
+        "Could not apply MADV_RANDOM (%s). Using default mmap advice.",
+        error,
+    )
+
+
 class _MMapBinReader(_BinReader):
     """A _BinReader that memory maps the data (.bin) file
 
     Args:
         bin_path (str): The path to the data (.bin) file.
+
+        random_access (bool): Request MADV_RANDOM for the data mapping.
     """
 
-    def __init__(self, bin_path: str) -> None:
+    def __init__(self, bin_path: str, random_access: bool = False) -> None:
         self._bin_file_reader = maybe_msc.open(bin_path, mode="rb")
         self._bin_buffer_mmap = numpy.memmap(self._bin_file_reader, mode="r", order="C")
+        if random_access:
+            try:
+                self._bin_buffer_mmap._mmap.madvise(mmap.MADV_RANDOM)  # type: ignore[attr-defined]
+            except (AttributeError, OSError) as error:
+                _warn_madv_random(str(error))
         self._bin_buffer = memoryview(self._bin_buffer_mmap.data)
 
     def read(self, dtype: Type[numpy.number], count: int, offset: int) -> numpy.ndarray:
@@ -625,6 +644,8 @@ class IndexedDataset(torch.utils.data.Dataset):
         sequences_per_dataset (Optional[Tuple[int, int]]): The sequences per dataset.
 
         dtype_code (int): The dtype code of the tokenized documents.
+
+        mmap_bin_random (bool): Request MADV_RANDOM for the .bin mapping when mmap is enabled.
     """
 
     def __init__(
@@ -637,6 +658,7 @@ class IndexedDataset(torch.utils.data.Dataset):
         fast_cache_load: bool = False,
         sequences_per_dataset: Optional[Tuple[int, int]] = None,
         dtype_code: int = None,
+        mmap_bin_random: bool = False,
     ) -> None:
         super().__init__()
         self.path_prefix: str
@@ -664,6 +686,7 @@ class IndexedDataset(torch.utils.data.Dataset):
             fast_cache_load,
             sequences_per_dataset,
             dtype_code,
+            mmap_bin_random,
         )
 
         if not fast_cache_load:
@@ -680,6 +703,7 @@ class IndexedDataset(torch.utils.data.Dataset):
         fast_cache_load: bool = False,
         sequences_per_dataset: Optional[Tuple[int, int]] = None,
         dtype_code: int = None,
+        mmap_bin_random: bool = False,
     ) -> None:
         """Initialize the dataset
 
@@ -701,6 +725,8 @@ class IndexedDataset(torch.utils.data.Dataset):
             sequences_per_dataset (Optional[Tuple[int, int]]): The sequences per dataset.
 
             dtype_code (int): The dtype code of the tokenized documents.
+
+            mmap_bin_random (bool): Request MADV_RANDOM for the .bin mapping when mmap is enabled.
         """
         idx_path = get_idx_path(path_prefix)
         bin_path = get_bin_path(path_prefix)
@@ -716,9 +742,10 @@ class IndexedDataset(torch.utils.data.Dataset):
         self.fast_cache_load = fast_cache_load
         self.sequences_per_dataset = sequences_per_dataset
         self.dtype_code = dtype_code
+        self.mmap_bin_random = mmap_bin_random
         if mmap:
             assert not object_storage_config
-            self.bin_reader = _MMapBinReader(bin_path)
+            self.bin_reader = _MMapBinReader(bin_path, random_access=mmap_bin_random)
         elif object_storage_config:
             assert not mmap
             self.bin_reader = OBJECT_STORAGE_BIN_READERS[get_object_storage_access(path_prefix)](
@@ -743,6 +770,7 @@ class IndexedDataset(torch.utils.data.Dataset):
             self.fast_cache_load,
             self.sequences_per_dataset,
             self.dtype_code,
+            self.mmap_bin_random,
         )
 
     def __setstate__(self, state: Tuple[str, bool, bool, Optional[ObjectStorageConfig]]) -> None:
@@ -759,6 +787,7 @@ class IndexedDataset(torch.utils.data.Dataset):
             fast_cache_load,
             sequences_per_dataset,
             dtype_code,
+            mmap_bin_random,
         ) = state
         self.initialize(
             path_prefix,
@@ -768,6 +797,7 @@ class IndexedDataset(torch.utils.data.Dataset):
             fast_cache_load,
             sequences_per_dataset,
             dtype_code,
+            mmap_bin_random,
         )
 
     def __del__(self) -> None:
